@@ -60,10 +60,17 @@ export const Values = GObject.registerClass({
         let unit = 1000;
         if (value === null)
             return { text: 'N/A', style: '' };
+        if (sensorClass === 'storage-path-list' || sensorClass === 'storage-percent-list') {
+            const format = sensorClass === 'storage-path-list' ? 'storage' : 'string';
+            const text = value.map(([path, capacity]) => {
+                const formatted = this._legible(capacity, format, type).text;
+                return `${formatted.replace(/(\d)\s+([A-Za-z]+)$/, '$1$2')}(${path})`;
+            }).join('  ');
+            return { text: text || 'N/A', style: '' };
+        }
         let use_higher_precision = this._settings.get_boolean('use-higher-precision');
         let memory_measurement = this._settings.get_int('memory-measurement')
-        const storage_measurement = this._settings.get_int(
-            type === 'storage2' || type === 'storage2-group' ? 'storage2-measurement' : 'storage-measurement');
+        const storage_measurement = this._settings.get_int('storage-measurement');
         let use_bps = (this._settings.get_int('network-speed-format') == 1);
 
         let format = '';

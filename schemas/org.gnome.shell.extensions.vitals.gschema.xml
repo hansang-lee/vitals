@@ -71,6 +71,7 @@
       <summary>Monitor storage</summary>
       <description>Display storage information</description>
     </key>
+    <!-- Legacy Storage II settings are retained for one-time migration. -->
     <key type="b" name="show-storage2">
       <default>true</default>
       <summary>Monitor Storage II</summary>
@@ -108,6 +109,11 @@
       <default>0</default>
       <summary>Fixed network speed unit</summary>
       <description>Fix the network speed unit instead of auto-scaling. 0=Auto, 1=Kbps/KiB/s, 2=Mbps/MiB/s</description>
+    </key>
+    <key type="as" name="storage-paths">
+      <default>['/', '/data']</default>
+      <summary>Storage paths</summary>
+      <description>Ordered list of absolute directory paths to monitor</description>
     </key>
     <key type="s" name="storage-path">
       <default>"/"</default>

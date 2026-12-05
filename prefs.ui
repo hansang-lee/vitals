@@ -306,34 +306,6 @@
                     </child>
                     <child>
                       <object class="GtkListBoxRow">
-                        <property name="name">storage2</property>
-                        <child>
-                          <object class="GtkBox">
-                            <property name="orientation">horizontal</property>
-                            <property name="spacing">12</property>
-                            <property name="margin-start">6</property>
-                            <property name="margin-end">6</property>
-                            <property name="margin-top">4</property>
-                            <property name="margin-bottom">4</property>
-                            <child>
-                              <object class="GtkImage" id="sidebar-icon-storage2">
-                                <property name="icon-name">storage-symbolic</property>
-                                <property name="pixel-size">16</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label" translatable="yes">Storage II</property>
-                                <property name="xalign">0</property>
-                                <property name="hexpand">True</property>
-                              </object>
-                            </child>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkListBoxRow">
                         <property name="name">battery</property>
                         <child>
                           <object class="GtkBox">
@@ -930,20 +902,6 @@
         </child>
         <child>
           <object class="AdwActionRow">
-            <property name="title" translatable="yes">Path</property>
-            <property name="activatable-widget">storage-path</property>
-            <child type="suffix">
-              <object class="GtkEntry" id="storage-path">
-                <property name="valign">center</property>
-                <property name="hexpand">True</property>
-                <property name="width-chars">24</property>
-                <property name="placeholder-text">/</property>
-              </object>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="AdwActionRow">
             <property name="title" translatable="yes">Measurement</property>
             <property name="activatable-widget">storage-measurement</property>
             <child type="suffix">
@@ -959,55 +917,18 @@
         </child>
       </object>
     </child>
-  </object>
-
-  <!-- Storage II -->
-  <object class="AdwPreferencesPage" id="storage2-page">
-    <property name="name">storage2</property>
-    <property name="title" translatable="yes">Storage II</property>
-    <property name="icon-name">storage-symbolic</property>
     <child>
-      <object class="AdwPreferencesGroup">
+      <object class="AdwPreferencesGroup" id="storage-paths-group">
+        <property name="title" translatable="yes">Paths</property>
+        <property name="description" translatable="yes">Add absolute directory paths in the order they should appear on the panel.</property>
         <property name="margin-start">10</property>
         <property name="margin-end">10</property>
-        <child>
-          <object class="AdwActionRow">
-            <property name="title" translatable="yes">Monitor storage</property>
-            <property name="activatable-widget">show-storage2</property>
-            <child type="suffix">
-              <object class="GtkSwitch" id="show-storage2">
-                <property name="valign">center</property>
-              </object>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="AdwActionRow">
-            <property name="title" translatable="yes">Path</property>
-            <property name="activatable-widget">storage2-path</property>
-            <child type="suffix">
-              <object class="GtkEntry" id="storage2-path">
-                <property name="valign">center</property>
-                <property name="hexpand">True</property>
-                <property name="width-chars">24</property>
-                <property name="placeholder-text">/data</property>
-              </object>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="AdwActionRow">
-            <property name="title" translatable="yes">Measurement</property>
-            <property name="activatable-widget">storage2-measurement</property>
-            <child type="suffix">
-              <object class="GtkComboBoxText" id="storage2-measurement">
-                <property name="valign">center</property>
-                <items>
-                  <item translatable="yes">Binary</item>
-                  <item translatable="yes">Decimal</item>
-                </items>
-              </object>
-            </child>
+        <child type="header-suffix">
+          <object class="GtkButton" id="storage-add-path">
+            <property name="icon-name">list-add-symbolic</property>
+            <property name="tooltip-text" translatable="yes">Add path</property>
+            <property name="valign">center</property>
+            <style><class name="flat"/></style>
           </object>
         </child>
       </object>
@@ -1094,4 +1015,3 @@
     </child>
   </object>
 </interface>
-

@@ -17,6 +17,7 @@ import {
     sensorKeyFromTypeLabel,
 } from './helpers/colors.js';
 import * as SensorsModule from './sensors.js';
+import {migrateStorageSettings, normalizeStoragePath, storagePaths} from './helpers/storage.js';
 
 const SENSOR_DISCOVERY_SETTLE_SECONDS = 2;
 
@@ -25,6 +26,7 @@ class Settings {
         this._extensionObject = extensionObject;
 
         this._settings = extensionObject.getSettings();
+        migrateStorageSettings(this._settings);
         this._apply_icon_style();
 
         this.builder = new Gtk.Builder();
@@ -50,6 +52,7 @@ class Settings {
         this._sensorDiscoveryTimeoutId = 0;
         this._bind_sensor_page_gates();
         this._bind_settings();
+        this._build_storage_paths();
         this._start_sensor_discovery();
     }
 
@@ -237,8 +240,8 @@ class Settings {
                         networkEnabled && providerWidget.get_active() !== 2);
                 },
             },
-            'storage': { toggle: 'show-storage', widgets: ['storage-path', 'storage-measurement'] },
-            'storage2': { toggle: 'show-storage2', widgets: ['storage2-path', 'storage2-measurement'] },
+            'storage': { toggle: 'show-storage', widgets: ['storage-measurement'],
+                afterSync: enabled => this.builder.get_object('storage-paths-group').set_sensitive(enabled) },
             'battery': { toggle: 'show-battery', widgets: ['battery-slot'] },
             'gpu': { toggle: 'show-gpu', widgets: ['include-static-gpu-info'] },
         };
@@ -305,7 +308,7 @@ class Settings {
         // process sensor toggles
         let sensors = [ 'show-temperature', 'show-voltage', 'show-fan',
                         'show-memory', 'show-processor', 'show-system',
-                        'show-network', 'show-storage', 'show-storage2', 'use-higher-precision',
+                        'show-network', 'show-storage', 'use-higher-precision',
                         'alphabetize', 'hide-zeros', 'include-public-ip',
                         'network-public-ip-show-flag', 'show-battery', 'fixed-widths',
                         'hide-icons', 'menu-centered', 'include-static-info',
@@ -333,7 +336,7 @@ class Settings {
         // process individual drop down sensor preferences
         sensors = [
             'position-in-panel', 'unit', 'network-speed-format', 'network-speed-unit',
-            'memory-measurement', 'storage-measurement', 'storage2-measurement', 'battery-slot', 'icon-style',
+            'memory-measurement', 'storage-measurement', 'battery-slot', 'icon-style',
             'network-public-ip-provider'
         ];
         for (let key in sensors) {
@@ -361,7 +364,7 @@ class Settings {
             'value', Gio.SettingsBindFlags.DEFAULT);
 
         // process individual text entry sensor preferences
-        sensors = [ 'storage-path', 'storage2-path', 'monitor-cmd' ];
+        sensors = [ 'monitor-cmd' ];
         for (let key in sensors) {
             let sensor = sensors[key];
 
@@ -375,6 +378,48 @@ class Settings {
             });
         }
 
+    }
+
+    _build_storage_paths() {
+        const group = this.builder.get_object('storage-paths-group');
+        const add = this.builder.get_object('storage-add-path');
+        const rows = [];
+        const save = () => this._settings.set_strv('storage-paths', rows.map(item => item.path).filter(Boolean));
+
+        const addRow = path => {
+            const row = new Adw.EntryRow({title: _('Path'), text: path ?? '', show_apply_button: true});
+            const remove = this._flatButton({icon_name: 'list-remove-symbolic', tooltip_text: _('Remove path')});
+            const item = {row, path};
+            rows.push(item);
+            group.add(row);
+            row.add_suffix(remove);
+            row.connect('changed', () => {
+                row.remove_css_class('error');
+                row.set_tooltip_text(null);
+            });
+            row.connect('apply', () => {
+                const normalized = normalizeStoragePath(row.get_text());
+                if (!normalized || rows.some(other => other !== item && other.path === normalized)) {
+                    row.set_text(item.path ?? '');
+                    row.add_css_class('error');
+                    row.set_tooltip_text(_('Enter a unique absolute path, such as /data.'));
+                    return;
+                }
+                item.path = normalized;
+                row.set_text(normalized);
+                save();
+            });
+            remove.connect('clicked', () => {
+                rows.splice(rows.indexOf(item), 1);
+                group.remove(row);
+                if (item.path !== null) save();
+            });
+            return row;
+        };
+
+        for (const path of storagePaths(this._settings))
+            addRow(path);
+        add.connect('clicked', () => addRow(null).grab_focus());
     }
 
     // Runtime matching is `value >= threshold` (see values.js), so each band is

@@ -29,14 +29,7 @@ import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import * as SubProcessModule from './helpers/subprocess.js';
 import * as FileModule from './helpers/file.js';
-
-let GTop, hasGTop = true;
-try {
-    ({default: GTop} = await import('gi://GTop'));
-} catch (err) {
-    log(err);
-    hasGTop = false;
-};
+import {readStorageCapacity, storagePaths} from './helpers/storage.js';
 
 export const Sensors = GObject.registerClass({
     GTypeName: 'Sensors',
@@ -70,15 +63,14 @@ export const Sensors = GObject.registerClass({
         this._frameMonitorAccTime = 0;
         this._frameMonitorCurrentHz = 0;
 
-        if (hasGTop) {
-            this.storage = new GTop.glibtop_fsusage();
-            this.storage2 = new GTop.glibtop_fsusage();
-            this._storageDevice = '';
+        this._storageRequest = null;
+        this._storageDevice = '';
+        this._findStorageDevice();
+        this._addSettingChangedSignal('storage-paths', () => {
+            this._storageRequest?.cancel();
+            this._storageRequest = null;
             this._findStorageDevice();
-
-            this._lastRead = 0;
-            this._lastWrite = 0;
-        }
+        });
     }
 
     _addSettingChangedSignal(key, callback) {
@@ -116,10 +108,15 @@ export const Sensors = GObject.registerClass({
     }
 
     _findStorageDevice() {
+        const path = storagePaths(this._settings)[0];
+        this._storageDevice = '';
+        this._lastRead = this._lastWrite = 0;
+        if (!path) return;
         new FileModule.File('/proc/mounts').read("\n").then(lines => {
+            if (path !== storagePaths(this._settings)[0]) return;
             for (let line of lines) {
                 let loadArray = line.trim().split(/\s+/);
-                if (loadArray[1] == this._settings.get_string('storage-path')) {
+                if (loadArray[1]?.replace(/\\([0-7]{3})/g, (_, code) => String.fromCharCode(parseInt(code, 8))) === path) {
                     this._storageDevice = loadArray[0];
                     break;
                 }
@@ -414,50 +411,30 @@ export const Sensors = GObject.registerClass({
             }
         }).catch(err => { });
 
-        // skip rest of stats if gtop not available
-        if (!hasGTop) return;
-
-        GTop.glibtop_get_fsusage(this.storage, this._settings.get_string('storage-path'));
-        this._reportStorageCapacity(callback, 'storage', this.storage);
+        if (this._storageRequest) return;
+        const paths = storagePaths(this._settings);
+        const request = this._storageRequest = new Gio.Cancellable();
+        Promise.all(paths.map(path => readStorageCapacity(path, request))).then(results => {
+            if (this._storageRequest !== request) return;
+            this._storageRequest = null;
+            if (this._settings.get_boolean('show-storage'))
+                this._reportStorageCapacity(callback, paths.map((path, i) => [path, results[i]]));
+        });
     }
 
-    _queryStorage2(callback) {
-        let usage = null;
-        const path = this._settings.get_string('storage2-path').trim();
-        if (hasGTop && GLib.path_is_absolute(path)) {
-            const normalizedPath = GLib.canonicalize_filename(path, null);
-            try {
-                const info = Gio.File.new_for_path(normalizedPath).query_info(
-                    'standard::type,unix::is-mountpoint', Gio.FileQueryInfoFlags.NONE, null);
-                // Avoid reporting root capacity when the default /data partition is unmounted.
-                if (info.get_file_type() === Gio.FileType.DIRECTORY &&
-                    (normalizedPath !== '/data' || info.get_attribute_boolean('unix::is-mountpoint'))) {
-                    GTop.glibtop_get_fsusage(this.storage2, normalizedPath);
-                    if (this.storage2.block_size > 0)
-                        usage = this.storage2;
-                }
-            } catch {
-                // Missing or inaccessible paths read as N/A.
-            }
-        }
-        this._reportStorageCapacity(callback, 'storage2', usage);
-    }
-
-    _reportStorageCapacity(callback, type, usage) {
-        const total = usage ? usage.blocks * usage.block_size : null;
-        const avail = usage ? usage.bavail * usage.block_size : null;
-        const free = usage ? usage.bfree * usage.block_size : null;
-        const used = usage ? total - free : null;
-        const reserved = usage ? free - avail : null;
-        const percent = value => usage ? `${total > 0 ? Math.round(value / total * 100) : 0}%` : null;
-
-        this._returnValue(callback, 'Total', total, type, 'storage');
-        this._returnValue(callback, 'Used', used, type, 'storage');
-        this._returnValue(callback, 'Reserved', reserved, type, 'storage');
-        this._returnValue(callback, 'Free', avail, type, 'storage');
-        this._returnValue(callback, 'Used %', percent(used), type, 'string');
-        this._returnValue(callback, 'Free %', percent(free), type, 'string');
-        this._returnValue(callback, type, avail, `${type}-group`, 'storage');
+    _reportStorageCapacity(callback, results) {
+        const list = pick => results.map(([path, capacity]) => [path, capacity ? pick(capacity) : null]);
+        const percent = (value, total) => value !== null && total > 0 ? `${Math.round(value / total * 100)}%` : null;
+        const free = list(result => result.free);
+        const bytes = 'storage-path-list';
+        const ratio = 'storage-percent-list';
+        callback('Total', list(result => result.total), 'storage', bytes);
+        callback('Used', list(result => result.used), 'storage', bytes);
+        callback('Reserved', list(({total, used, free}) => [total, used, free].includes(null) ? null : Math.max(0, total - used - free)), 'storage', bytes);
+        callback('Free', free, 'storage', bytes);
+        callback('Used %', list(({used, total}) => percent(used, total)), 'storage', ratio);
+        callback('Free %', list(({free, total}) => percent(free, total)), 'storage', ratio);
+        callback('storage', free, 'storage-group', bytes);
     }
 
     _queryBattery(callback) {
@@ -1245,6 +1222,8 @@ export const Sensors = GObject.registerClass({
     }
 
     destroy() {
+        this._storageRequest?.cancel();
+        this._storageRequest = null;
         this._destroyFrameMonitor();
         this._terminateNvidiaSmiProcess();
 

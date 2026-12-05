@@ -87,6 +87,12 @@ Vitals is a GNOME Shell extension for displaying your computer's temperature, vo
 
 ##### &nbsp;&nbsp;&nbsp;&nbsp;Open the Extensions application and toggle on Vitals
 
+## Monitor multiple storage paths
+
+Open **Vitals Preferences → Storage → Paths**, click **+**, enter an absolute directory path, and click **Apply**. Remove a path with **−**. To show the free space on the top bar, open the Vitals menu and select **Storage → Free**. One icon shows the paths in their configured order, for example `270.33GB(/)  303.14GB(/data)`.
+
+Paths report the capacity of their filesystem, not the size of the directory. Missing paths and an unmounted `/data` show `N/A`. The previous Storage and Storage II settings are migrated on first use. The Storage measurement setting applies to all paths; disk read/write statistics refer to the first path when it maps to a block device.
+
 ## Credits
 Vitals was originally forked from [gnome-shell-extension-freon](https://github.com/UshakovVasilii/gnome-shell-extension-freon). I was having trouble finding an up to date, resource friendly and fully featured system monitoring tool. My biggest pet peeve was random system delays because of I/O blocking polls, and thus, the idea for Vitals was born! It has been refactored several times over, so most of the code is new or different.
 
@@ -107,7 +113,7 @@ Vitals was originally forked from [gnome-shell-extension-freon](https://github.c
 * (temperature | cpu)-symbolic.svg - designed by [daudix](https://github.com/daudix).
 
 ## Disclaimer
-Sensor data is obtained from the system using hwmon and GTop. Core Coding and the Vitals authors are not responsible for improperly represented data. No warranty expressed or implied.
+Sensor data is obtained from the system using hwmon and other system interfaces. Core Coding and the Vitals authors are not responsible for improperly represented data. No warranty expressed or implied.
 
 ## Development Commands
 
