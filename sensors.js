@@ -72,6 +72,7 @@ export const Sensors = GObject.registerClass({
 
         if (hasGTop) {
             this.storage = new GTop.glibtop_fsusage();
+            this.storage2 = new GTop.glibtop_fsusage();
             this._storageDevice = '';
             this._findStorageDevice();
 
@@ -417,26 +418,46 @@ export const Sensors = GObject.registerClass({
         if (!hasGTop) return;
 
         GTop.glibtop_get_fsusage(this.storage, this._settings.get_string('storage-path'));
+        this._reportStorageCapacity(callback, 'storage', this.storage);
+    }
 
-        let total = this.storage.blocks * this.storage.block_size;
-        let avail = this.storage.bavail * this.storage.block_size;
-        let free = this.storage.bfree * this.storage.block_size;
-        let used = total - free;
-        let reserved = (total - avail) - used;
-        let freePercent = 0;
-        let usedPercent = 0;
-        if (total > 0) {
-          freePercent = Math.round((free / total) * 100);
-          usedPercent = Math.round((used / total) * 100);
+    _queryStorage2(callback) {
+        let usage = null;
+        const path = this._settings.get_string('storage2-path').trim();
+        if (hasGTop && GLib.path_is_absolute(path)) {
+            const normalizedPath = GLib.canonicalize_filename(path, null);
+            try {
+                const info = Gio.File.new_for_path(normalizedPath).query_info(
+                    'standard::type,unix::is-mountpoint', Gio.FileQueryInfoFlags.NONE, null);
+                // Avoid reporting root capacity when the default /data partition is unmounted.
+                if (info.get_file_type() === Gio.FileType.DIRECTORY &&
+                    (normalizedPath !== '/data' || info.get_attribute_boolean('unix::is-mountpoint'))) {
+                    GTop.glibtop_get_fsusage(this.storage2, normalizedPath);
+                    if (this.storage2.block_size > 0)
+                        usage = this.storage2;
+                }
+            } catch {
+                // Missing or inaccessible paths read as N/A.
+            }
         }
+        this._reportStorageCapacity(callback, 'storage2', usage);
+    }
 
-        this._returnValue(callback, 'Total', total, 'storage', 'storage');
-        this._returnValue(callback, 'Used', used, 'storage', 'storage');
-        this._returnValue(callback, 'Reserved', reserved, 'storage', 'storage');
-        this._returnValue(callback, 'Free', avail, 'storage', 'storage');
-        this._returnValue(callback, 'Used %', usedPercent + '%', 'storage', 'string');
-        this._returnValue(callback, 'Free %', freePercent + '%', 'storage', 'string');
-        this._returnValue(callback, 'storage', avail, 'storage-group', 'storage');
+    _reportStorageCapacity(callback, type, usage) {
+        const total = usage ? usage.blocks * usage.block_size : null;
+        const avail = usage ? usage.bavail * usage.block_size : null;
+        const free = usage ? usage.bfree * usage.block_size : null;
+        const used = usage ? total - free : null;
+        const reserved = usage ? free - avail : null;
+        const percent = value => usage ? `${total > 0 ? Math.round(value / total * 100) : 0}%` : null;
+
+        this._returnValue(callback, 'Total', total, type, 'storage');
+        this._returnValue(callback, 'Used', used, type, 'storage');
+        this._returnValue(callback, 'Reserved', reserved, type, 'storage');
+        this._returnValue(callback, 'Free', avail, type, 'storage');
+        this._returnValue(callback, 'Used %', percent(used), type, 'string');
+        this._returnValue(callback, 'Free %', percent(free), type, 'string');
+        this._returnValue(callback, type, avail, `${type}-group`, 'storage');
     }
 
     _queryBattery(callback) {

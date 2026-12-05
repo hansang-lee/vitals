@@ -11,6 +11,7 @@ export const sensorCatalog = {
                    'icon-tx': 'network-upload-symbolic.svg'
         },
         'storage' : { 'icon': 'storage-symbolic.svg' },
+        'storage2' : { 'icon': 'storage-symbolic.svg' },
         'battery' : { 'icon': 'battery-symbolic.svg', colorFormats: ['percent'] },
             'gpu' : { 'icon': 'gpu-symbolic.svg', colorFormats: ['percent'] }
         };

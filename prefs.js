@@ -238,6 +238,7 @@ class Settings {
                 },
             },
             'storage': { toggle: 'show-storage', widgets: ['storage-path', 'storage-measurement'] },
+            'storage2': { toggle: 'show-storage2', widgets: ['storage2-path', 'storage2-measurement'] },
             'battery': { toggle: 'show-battery', widgets: ['battery-slot'] },
             'gpu': { toggle: 'show-gpu', widgets: ['include-static-gpu-info'] },
         };
@@ -260,7 +261,7 @@ class Settings {
         let filtered = hotSensors.filter(key => {
             if (key === '_default_icon_')
                 return true;
-            if (key.includes(group)) {
+            if (group === 'storage' ? key.startsWith('_storage_') : key.includes(group)) {
                 removed.push(key);
                 return false;
             }
@@ -304,7 +305,7 @@ class Settings {
         // process sensor toggles
         let sensors = [ 'show-temperature', 'show-voltage', 'show-fan',
                         'show-memory', 'show-processor', 'show-system',
-                        'show-network', 'show-storage', 'use-higher-precision',
+                        'show-network', 'show-storage', 'show-storage2', 'use-higher-precision',
                         'alphabetize', 'hide-zeros', 'include-public-ip',
                         'network-public-ip-show-flag', 'show-battery', 'fixed-widths',
                         'hide-icons', 'menu-centered', 'include-static-info',
@@ -332,7 +333,7 @@ class Settings {
         // process individual drop down sensor preferences
         sensors = [
             'position-in-panel', 'unit', 'network-speed-format', 'network-speed-unit',
-            'memory-measurement', 'storage-measurement', 'battery-slot', 'icon-style',
+            'memory-measurement', 'storage-measurement', 'storage2-measurement', 'battery-slot', 'icon-style',
             'network-public-ip-provider'
         ];
         for (let key in sensors) {
@@ -360,7 +361,7 @@ class Settings {
             'value', Gio.SettingsBindFlags.DEFAULT);
 
         // process individual text entry sensor preferences
-        sensors = [ 'storage-path', 'monitor-cmd' ];
+        sensors = [ 'storage-path', 'storage2-path', 'monitor-cmd' ];
         for (let key in sensors) {
             let sensor = sensors[key];
 

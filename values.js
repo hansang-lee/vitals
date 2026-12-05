@@ -62,7 +62,8 @@ export const Values = GObject.registerClass({
             return { text: 'N/A', style: '' };
         let use_higher_precision = this._settings.get_boolean('use-higher-precision');
         let memory_measurement = this._settings.get_int('memory-measurement')
-        let storage_measurement = this._settings.get_int('storage-measurement')
+        const storage_measurement = this._settings.get_int(
+            type === 'storage2' || type === 'storage2-group' ? 'storage2-measurement' : 'storage-measurement');
         let use_bps = (this._settings.get_int('network-speed-format') == 1);
 
         let format = '';

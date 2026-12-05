@@ -81,6 +81,7 @@ var VitalsMenuButton = GObject.registerClass({
                          'fixed-widths', 'hide-icons', 'unit', 'icon-style',
                          'memory-measurement', 'include-public-ip', 'network-public-ip-interval',
                          'network-public-ip-show-flag', 'network-public-ip-provider', 'network-speed-format', 'network-speed-unit', 'storage-measurement',
+                         'storage-path', 'storage2-path', 'storage2-measurement',
                          'include-static-info', 'include-processor-cores', 'include-static-gpu-info' ];
 
         for (let setting of settings)
@@ -272,7 +273,7 @@ var VitalsMenuButton = GObject.registerClass({
 
         let label = new St.Label({
             style_class: 'vitals-panel-label',
-            text: (value)?value:'\u2026', // ...
+            text: this._panelValue(key, value || '\u2026'),
             style: style || null,
             y_expand: true,
             y_align: Clutter.ActorAlign.CENTER
@@ -374,11 +375,21 @@ var VitalsMenuButton = GObject.registerClass({
         }
     }
 
+    _panelValue(key, value) {
+        const match = /^_(storage2?)_/.exec(key);
+        if (!match)
+            return value;
+
+        const path = this._settings.get_string(`${match[1]}-path`).trim();
+        const compactValue = value.replace(/(\d)\s+([A-Za-z]+)$/, '$1$2');
+        return path ? `${compactValue}(${path})` : compactValue;
+    }
+
     _updateDisplay(label, value, type, key, style) {
         // update sensor value in menubar
         let hotLabel = this._hotLabels[key];
         if (hotLabel) {
-            hotLabel.set_text(value);
+            hotLabel.set_text(this._panelValue(key, value));
             hotLabel.style = style;
 
             // support for fixed widths #55
@@ -516,6 +527,7 @@ var VitalsMenuButton = GObject.registerClass({
 
     _ucFirst(string) {
         if(string.startsWith('gpu')) return 'Graphics';
+        if (string === 'storage2') return 'Storage II';
         return string.charAt(0).toUpperCase() + string.slice(1);
     }
 
